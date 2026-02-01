@@ -2,6 +2,11 @@
 using PDFTranslator.Core; // Interfaces
 using PDFTranslator.Infrastructure; // Implementations
 using System.Globalization; // Culture-insensitive comparisons
+using System.Net.Http;     // For HttpClient in detection helper
+using System.Text;         // For StringContent encoding
+using System.Text.Json;    // For JSON (serialize/deserialize)
+using System.Collections.Generic; // for List<DetectItem>
+using System.Linq;                // for FirstOrDefault()
 
 namespace PDFTranslator.Cli;
 
@@ -34,7 +39,7 @@ internal static class Program
                         var baseUrl =
                             options.LibreUrl
                             ?? Environment.GetEnvironmentVariable("LIBRETRANSLATE_URL")
-                            ?? "https://translate.argosopentech.com"; // public demo, usually no key needed
+                            ?? "http://localhost:5000"; // public demo, usually no key needed
                         var apiKey =
                             options.LibreKey
                             ?? Environment.GetEnvironmentVariable("LIBRETRANSLATE_API_KEY"); // optional key (if your instance requires)
@@ -54,11 +59,26 @@ internal static class Program
             var extractor = provider.GetRequiredService<ITextExtractor>(); // resolve extractor
             var translator = provider.GetRequiredService<ITranslator>(); // resolve translator
 
-            Console.WriteLine("Reading PDF..."); // status
-            var rawText = extractor.ExtractText(options.InputPath); // extract text from PDF
+            Console.WriteLine("Reading PDF...");
+            var rawText = extractor.ExtractText(options.InputPath);
 
-            Console.WriteLine($"Translating to '{normalizedLang}' using '{(options.Provider ?? "libre")}' provider..."); // status
-            var translated = translator.TranslateAsync(rawText, normalizedLang).GetAwaiter().GetResult(); // translate text
+            // Optional info: if using 'libre', detect likely source language, but DO NOT skip translation.
+            if (string.Equals(options.Provider ?? "libre", "libre", StringComparison.OrdinalIgnoreCase))
+            {
+                var detectBaseUrl =
+                    options.LibreUrl
+                    ?? Environment.GetEnvironmentVariable("LIBRETRANSLATE_URL")
+                    ?? "http://localhost:5000"; // typically overridden to http://localhost:5000
+
+                var detected = DetectLanguageViaLibre(rawText, detectBaseUrl);
+                if (!string.IsNullOrWhiteSpace(detected))
+                {
+                    Console.WriteLine($"Detected source language: '{detected}' (will translate to '{normalizedLang}')");
+                }
+            }
+
+            Console.WriteLine($"Translating to '{normalizedLang}' using '{(options.Provider ?? "libre")}' provider...");
+            var translated = translator.TranslateAsync(rawText, normalizedLang).GetAwaiter().GetResult();
 
             // Compute output path:
             //  - If user provided -o, we still avoid overwrite by uniquifying.
@@ -190,6 +210,40 @@ internal static class Program
     {
         if (i + 1 < args.Length) { i++; return args[i]; } // advance & return
         return null; // missing value → null
+    }
+    
+    private static string? DetectLanguageViaLibre(string text, string baseUrl)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return null;
+
+        var sample = text.Length > 2000 ? text.Substring(0, 2000) : text;
+
+        using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(20) };
+        var payload = new { q = sample };
+        var json = JsonSerializer.Serialize(payload, new JsonSerializerOptions(JsonSerializerDefaults.Web));
+        using var content = new StringContent(json, Encoding.UTF8, "application/json");
+
+        try
+        {
+            var url = (baseUrl ?? "").TrimEnd('/') + "/detect";
+            using var res = http.PostAsync(url, content).GetAwaiter().GetResult();
+            if (!res.IsSuccessStatusCode) return null;
+
+            using var stream = res.Content.ReadAsStreamAsync().GetAwaiter().GetResult();
+            var result = JsonSerializer.Deserialize<List<DetectItem>>(stream, new JsonSerializerOptions(JsonSerializerDefaults.Web));
+            var lang = result?.FirstOrDefault()?.language;
+            return NormalizeLanguage(lang ?? "");
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private sealed class DetectItem
+    {
+        public string language { get; init; } = "";
+        public double confidence { get; init; }
     }
 
     private sealed class Options // DTO for parsed args
