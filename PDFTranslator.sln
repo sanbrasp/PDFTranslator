@@ -1,0 +1,40 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TranslatorApp", "TranslatorApp\TranslatorApp.csproj", "{B0C2480B-4823-4877-8945-D1CEAE827A74}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PDFTranslator.Core", "PDFTranslator.Core\PDFTranslator.Core.csproj", "{448D8860-1929-4EE6-9EAC-B9EA9CDF57D4}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PDFTranslator.Infrastructure", "PDFTranslator.Infrastructure\PDFTranslator.Infrastructure.csproj", "{D2A2A67A-4EBD-4B3B-93FB-6DF241F5F17E}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PDFTranslator.Cli", "PDFTranslator.Cli\PDFTranslator.Cli.csproj", "{90E7BC07-E0FF-4BD2-9047-9B509D8A2AD5}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PDFTranslator.Tests", "PDFTranslator.Tests\PDFTranslator.Tests.csproj", "{EB7B3C12-7D10-4723-8F67-54440A2D660F}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{B0C2480B-4823-4877-8945-D1CEAE827A74}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{B0C2480B-4823-4877-8945-D1CEAE827A74}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{B0C2480B-4823-4877-8945-D1CEAE827A74}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{B0C2480B-4823-4877-8945-D1CEAE827A74}.Release|Any CPU.Build.0 = Release|Any CPU
+		{448D8860-1929-4EE6-9EAC-B9EA9CDF57D4}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{448D8860-1929-4EE6-9EAC-B9EA9CDF57D4}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{448D8860-1929-4EE6-9EAC-B9EA9CDF57D4}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{448D8860-1929-4EE6-9EAC-B9EA9CDF57D4}.Release|Any CPU.Build.0 = Release|Any CPU
+		{D2A2A67A-4EBD-4B3B-93FB-6DF241F5F17E}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{D2A2A67A-4EBD-4B3B-93FB-6DF241F5F17E}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{D2A2A67A-4EBD-4B3B-93FB-6DF241F5F17E}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{D2A2A67A-4EBD-4B3B-93FB-6DF241F5F17E}.Release|Any CPU.Build.0 = Release|Any CPU
+		{90E7BC07-E0FF-4BD2-9047-9B509D8A2AD5}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{90E7BC07-E0FF-4BD2-9047-9B509D8A2AD5}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{90E7BC07-E0FF-4BD2-9047-9B509D8A2AD5}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{90E7BC07-E0FF-4BD2-9047-9B509D8A2AD5}.Release|Any CPU.Build.0 = Release|Any CPU
+		{EB7B3C12-7D10-4723-8F67-54440A2D660F}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{EB7B3C12-7D10-4723-8F67-54440A2D660F}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{EB7B3C12-7D10-4723-8F67-54440A2D660F}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{EB7B3C12-7D10-4723-8F67-54440A2D660F}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+EndGlobal

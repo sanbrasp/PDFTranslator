@@ -1,0 +1,20 @@
+# Build
+bin/
+obj/
+# User-specific
+*.user
+*.suo
+.vs/
+# OS
+.DS_Store
+Thumbs.db
+# IDEs
+.idea/
+.vscode/
+# Tests
+TestResults/
+# NuGet (classic)
+packages/
+# Local configs/secrets (if you add any later)
+appsettings*.json
+``
