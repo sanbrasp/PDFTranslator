@@ -1,0 +1,1 @@
+# Dette er et eksempel    Dette er en eksempelfil for å teste programmet “PDFTranslator”.  Programmet skal lese filen, oversette, og skrive oversettelsen til ny fil.

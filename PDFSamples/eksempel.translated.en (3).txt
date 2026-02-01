@@ -1,0 +1,1 @@
+This is an example This is an example file to test the program PDF Translator\". The program should read the file, translate, and write the translation to a new file.
