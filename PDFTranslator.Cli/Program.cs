@@ -1,143 +1,204 @@
-﻿using Microsoft.Extensions.DependencyInjection;
-using PDFTranslator.Core;
-using PDFTranslator.Infrastructure;
+﻿using Microsoft.Extensions.DependencyInjection; // DI container
+using PDFTranslator.Core; // Interfaces
+using PDFTranslator.Infrastructure; // Implementations
+using System.Globalization; // Culture-insensitive comparisons
 
 namespace PDFTranslator.Cli;
 
 internal static class Program
 {
-    private static int Main(string[] args)
+    private static int Main(string[] args) // Entry point
     {
         try
         {
-            var options = ParseArgs(args);
-            if (options == null)
+            var options = ParseArgs(args); // parse CLI options
+            if (options == null) // missing required inputs → show help
             {
                 PrintHelp();
                 return 1;
             }
 
-            var services = new ServiceCollection();
+            // Normalize language code for LibreTranslate (map 'no' → 'nb')
+            var normalizedLang = NormalizeLanguage(options.TargetLanguage); // ensure target code matches provider expectations
 
-            // Register implementations
-            services.AddSingleton<ITextExtractor, PdfPigTextExtractor>();
+            // Compose DI
+            var services = new ServiceCollection(); // create container
+            services.AddSingleton<ITextExtractor, PdfPigTextExtractor>(); // register PDF extractor
 
-            // Choose translator based on option
-            if (string.Equals(options.Provider, "dummy", StringComparison.OrdinalIgnoreCase))
+            // Choose translator provider
+            switch ((options.Provider ?? "libre").ToLower(CultureInfo.InvariantCulture)) // default to 'libre' for real translation
             {
-                services.AddSingleton<ITranslator, DummyTranslator>();
+                case "libre":
+                    {
+                        // Resolve base URL and key from CLI or environment, with a sensible free default
+                        var baseUrl =
+                            options.LibreUrl
+                            ?? Environment.GetEnvironmentVariable("LIBRETRANSLATE_URL")
+                            ?? "https://translate.argosopentech.com"; // public demo, usually no key needed
+                        var apiKey =
+                            options.LibreKey
+                            ?? Environment.GetEnvironmentVariable("LIBRETRANSLATE_API_KEY"); // optional key (if your instance requires)
+                        services.AddSingleton<ITranslator>(sp => new LibreTranslateTranslator(baseUrl, apiKey)); // register real translator
+                        break;
+                    }
+                case "dummy":
+                    services.AddSingleton<ITranslator, DummyTranslator>(); // echo translator
+                    break;
+                default:
+                    Console.Error.WriteLine($"Unknown provider: {options.Provider}. Use 'libre' or 'dummy'."); // guard invalid provider
+                    return 2;
             }
-            else
-            {
-                Console.Error.WriteLine($"Unknown provider: {options.Provider}. Only 'dummy' is available in this prototype.");
-                return 2;
-            }
 
-            using var provider = services.BuildServiceProvider();
+            using var provider = services.BuildServiceProvider(); // build DI container
 
-            var extractor = provider.GetRequiredService<ITextExtractor>();
-            var translator = provider.GetRequiredService<ITranslator>();
+            var extractor = provider.GetRequiredService<ITextExtractor>(); // resolve extractor
+            var translator = provider.GetRequiredService<ITranslator>(); // resolve translator
 
-            Console.WriteLine("Reading PDF...");
-            var rawText = extractor.ExtractText(options.InputPath);
+            Console.WriteLine("Reading PDF..."); // status
+            var rawText = extractor.ExtractText(options.InputPath); // extract text from PDF
 
-            Console.WriteLine($"Translating to '{options.TargetLanguage}' using '{options.Provider}' provider...");
-            var translated = translator.TranslateAsync(rawText, options.TargetLanguage).GetAwaiter().GetResult();
+            Console.WriteLine($"Translating to '{normalizedLang}' using '{(options.Provider ?? "libre")}' provider..."); // status
+            var translated = translator.TranslateAsync(rawText, normalizedLang).GetAwaiter().GetResult(); // translate text
 
-            Console.WriteLine("Writing output...");
-            var outDir = Path.GetDirectoryName(options.OutputPath);
-            if (!string.IsNullOrWhiteSpace(outDir) && !Directory.Exists(outDir))
-                Directory.CreateDirectory(outDir);
+            // Compute output path:
+            //  - If user provided -o, we still avoid overwrite by uniquifying.
+            //  - If -o is omitted, write next to the input as: <name>.translated.<lang>.txt (and uniquify).
+            var defaultOutput = BuildDefaultOutputPath(options.InputPath, normalizedLang); // propose default path
+            var requested = options.OutputPath; // could be null/empty
+            var finalOutput = EnsureUniquePath(!string.IsNullOrWhiteSpace(requested) ? requested! : defaultOutput); // pick & uniquify
 
-            File.WriteAllText(options.OutputPath, translated);
+            Console.WriteLine("Writing output..."); // status
+            var outDir = Path.GetDirectoryName(finalOutput); // get target directory
+            if (!string.IsNullOrWhiteSpace(outDir) && !Directory.Exists(outDir)) // ensure dir exists
+                Directory.CreateDirectory(outDir); // create it
 
-            Console.WriteLine($"Done. Output written to: {options.OutputPath}");
-            return 0;
+            File.WriteAllText(finalOutput, translated); // save translated text
+
+            Console.WriteLine($"Done. Output written to: {finalOutput}"); // success
+            return 0; // ok
         }
         catch (Exception ex)
         {
-            Console.Error.WriteLine("Error: " + ex.Message);
-            return 99;
+            Console.Error.WriteLine("Error: " + ex.Message); // show error message
+            return 99; // generic error code
         }
     }
 
-    private static void PrintHelp()
+    private static void PrintHelp() // Help text (note: -o is now optional; new flags shown)
     {
         Console.WriteLine("PDFTranslator - Extract and translate PDF text");
         Console.WriteLine();
         Console.WriteLine("Usage:");
-        Console.WriteLine("  PDFTranslator.Cli -i <input.pdf> -o <output.txt> -t <lang> [--provider dummy]");
+        Console.WriteLine("  PDFTranslator.Cli -i <input.pdf> -t <lang> [-o <output.txt>] [--provider libre|dummy] [--libre-url <url>] [--libre-key <key>]");
         Console.WriteLine();
         Console.WriteLine("Options:");
-        Console.WriteLine("  -i, --input       Path to input PDF file");
-        Console.WriteLine("  -o, --output      Path to output text file");
-        Console.WriteLine("  -t, --target      Target language code (e.g., en, no, de)");
-        Console.WriteLine("  --provider        Translator provider. Default: dummy");
+        Console.WriteLine("  -i, --input        Path to input PDF file (required)");
+        Console.WriteLine("  -t, --target       Target language code (e.g., en, nb, de) (required)");
+        Console.WriteLine("  -o, --output       Output text file (optional). If omitted, a unique file is generated next to input.");
+        Console.WriteLine("  --provider         Translator provider: 'libre' (real, default) or 'dummy'.");
+        Console.WriteLine("  --libre-url        LibreTranslate base URL (optional). Defaults to $LIBRETRANSLATE_URL or https://translate.argosopentech.com.");
+        Console.WriteLine("  --libre-key        LibreTranslate API key (optional). Defaults to $LIBRETRANSLATE_API_KEY.");
+        Console.WriteLine();
     }
 
-    private static Options? ParseArgs(string[] args)
+    private static string NormalizeLanguage(string code) // Map 'no' to 'nb' for Norwegian Bokmål
+        => string.Equals(code, "no", StringComparison.OrdinalIgnoreCase) ? "nb" : code; // friendly normalization
+
+    private static string BuildDefaultOutputPath(string inputPath, string lang) // Build <name>.translated.<lang>.txt
     {
-        if (args.Length == 0) return null;
+        var dir = Path.GetDirectoryName(inputPath) ?? ""; // directory of input
+        var name = Path.GetFileNameWithoutExtension(inputPath); // filename without extension
+        var candidate = $"{name}.translated.{lang}.txt"; // base output filename
+        return Path.Combine(dir, candidate); // build path
+    }
 
-        string? input = null, output = null, target = null, provider = "dummy";
+    private static string EnsureUniquePath(string path) // Avoid overwriting existing files
+    {
+        if (!File.Exists(path)) return path; // if free, use it
 
-        for (int i = 0; i < args.Length; i++)
+        var dir = Path.GetDirectoryName(path) ?? ""; // extract dir
+        var name = Path.GetFileNameWithoutExtension(path); // extract name
+        var ext = Path.GetExtension(path); // extract extension
+
+        for (int i = 2; ; i++) // start at (2) like common OS behavior
         {
-            var arg = args[i];
+            var candidate = Path.Combine(dir, $"{name} ({i}){ext}"); // try name (i)
+            if (!File.Exists(candidate)) return candidate; // return first available
+        }
+    }
+
+    private static Options? ParseArgs(string[] args) // Simple arg parser; now -o is optional; adds --libre-url / --libre-key
+    {
+        if (args.Length == 0) return null; // no args → show help
+
+        string? input = null, output = null, target = null, provider = "libre"; // defaults (provider=libre)
+        string? libreUrl = null, libreKey = null; // optional provider settings
+
+        for (int i = 0; i < args.Length; i++) // iterate args
+        {
+            var arg = args[i]; // current token
 
             switch (arg)
             {
                 case "-i":
                 case "--input":
-                    input = NextValue(args, ref i);
+                    input = NextValue(args, ref i); // read path value
                     break;
                 case "-o":
                 case "--output":
-                    output = NextValue(args, ref i);
+                    output = NextValue(args, ref i); // read output value (optional)
                     break;
                 case "-t":
                 case "--target":
-                    target = NextValue(args, ref i);
+                    target = NextValue(args, ref i); // read language code
                     break;
                 case "--provider":
-                    provider = NextValue(args, ref i) ?? "dummy";
+                    provider = NextValue(args, ref i) ?? "libre"; // read provider name
+                    break;
+                case "--libre-url":
+                    libreUrl = NextValue(args, ref i); // read LibreTranslate base URL
+                    break;
+                case "--libre-key":
+                    libreKey = NextValue(args, ref i); // read LibreTranslate API key
                     break;
                 case "-h":
                 case "--help":
-                    return null;
+                    return null; // ask to print help
                 default:
-                    // Unknown args ignored for now
+                    // Unknown tokens ignored (keeps parser minimal)
                     break;
             }
         }
 
-        if (string.IsNullOrWhiteSpace(input) ||
-            string.IsNullOrWhiteSpace(output) ||
-            string.IsNullOrWhiteSpace(target))
+        if (string.IsNullOrWhiteSpace(input) || string.IsNullOrWhiteSpace(target)) // required: input + target
         {
-            return null;
+            return null; // invalid → show help
         }
 
-        return new Options
+        return new Options // package parsed values
         {
             InputPath = input!,
-            OutputPath = output!,
+            OutputPath = output, // can be null
             TargetLanguage = target!,
-            Provider = provider!
+            Provider = provider!,
+            LibreUrl = libreUrl,
+            LibreKey = libreKey
         };
     }
 
-    private static string? NextValue(string[] args, ref int i)
+    private static string? NextValue(string[] args, ref int i) // helper to read the next token
     {
-        if (i + 1 < args.Length) { i++; return args[i]; }
-        return null;
+        if (i + 1 < args.Length) { i++; return args[i]; } // advance & return
+        return null; // missing value → null
     }
 
-    private sealed class Options
+    private sealed class Options // DTO for parsed args
     {
-        public string InputPath { get; init; } = "";
-        public string OutputPath { get; init; } = "";
-        public string TargetLanguage { get; init; } = "";
-        public string Provider { get; init; } = "dummy";
+        public string InputPath { get; init; } = ""; // required
+        public string? OutputPath { get; init; } // optional
+        public string TargetLanguage { get; init; } = ""; // required
+        public string Provider { get; init; } = "libre"; // default provider
+        public string? LibreUrl { get; init; } // optional flag/env
+        public string? LibreKey { get; init; } // optional flag/env
     }
 }
