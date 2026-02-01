@@ -1,7 +1,5 @@
 ﻿
 Microsoft Visual Studio Solution File, Format Version 12.00
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TranslatorApp", "TranslatorApp\TranslatorApp.csproj", "{B0C2480B-4823-4877-8945-D1CEAE827A74}"
-EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PDFTranslator.Core", "PDFTranslator.Core\PDFTranslator.Core.csproj", "{448D8860-1929-4EE6-9EAC-B9EA9CDF57D4}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PDFTranslator.Infrastructure", "PDFTranslator.Infrastructure\PDFTranslator.Infrastructure.csproj", "{D2A2A67A-4EBD-4B3B-93FB-6DF241F5F17E}"
@@ -16,10 +14,6 @@ Global
 		Release|Any CPU = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(ProjectConfigurationPlatforms) = postSolution
-		{B0C2480B-4823-4877-8945-D1CEAE827A74}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
-		{B0C2480B-4823-4877-8945-D1CEAE827A74}.Debug|Any CPU.Build.0 = Debug|Any CPU
-		{B0C2480B-4823-4877-8945-D1CEAE827A74}.Release|Any CPU.ActiveCfg = Release|Any CPU
-		{B0C2480B-4823-4877-8945-D1CEAE827A74}.Release|Any CPU.Build.0 = Release|Any CPU
 		{448D8860-1929-4EE6-9EAC-B9EA9CDF57D4}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
 		{448D8860-1929-4EE6-9EAC-B9EA9CDF57D4}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{448D8860-1929-4EE6-9EAC-B9EA9CDF57D4}.Release|Any CPU.ActiveCfg = Release|Any CPU
